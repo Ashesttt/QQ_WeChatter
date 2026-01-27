@@ -408,7 +408,7 @@ class BaseChat:
         logger.debug(f"这是newconv_system:{newconv_system}")
         logger.debug(f"这是newconv:{newconv}")
         try:
-            default_conversation = get_default_conversation
+            default_conversation = get_default_conversation()
             # 使用 OpenAI 客户端发送请求
             if newconv_system:
                 _messages = default_conversation + chat_info.get_conversation() + newconv_system + newconv
