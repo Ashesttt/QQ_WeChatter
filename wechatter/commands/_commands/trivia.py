@@ -28,7 +28,7 @@ async def trivia_command_handler(to: Union[str, SendTo], message: str = "") -> N
         logger.error(error_message)
         sender.send_msg(to, error_message)
 
-@trivia_command_handler.mainfunc()
+@trivia_command_handler.mainfunc
 def get_trivia_list():
     random_number = random.randint(1, 946)  # nosec
     try:
