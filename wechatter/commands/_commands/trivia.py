@@ -20,6 +20,16 @@ from wechatter.utils import get_request
     desc="获取冷知识。",
 )
 async def trivia_command_handler(to: Union[str, SendTo], message: str = "") -> None:
+    try:
+        result = get_trivia_list()
+        sender.send_msg(to, result)
+    except Exception as e:
+        error_message = f"获取冷知识失败，错误信息：{str(e)}"
+        logger.error(error_message)
+        sender.send_msg(to, error_message)
+
+@trivia_command_handler.mainfunc
+def get_trivia_list() -> str:
     random_number = random.randint(1, 946)  # nosec
     try:
         response = get_request(
@@ -27,12 +37,11 @@ async def trivia_command_handler(to: Union[str, SendTo], message: str = "") -> N
         )
         trivia_list = _parse_trivia_response(response)
         result = _generate_trivia_message(trivia_list, random_number)
-        sender.send_msg(to, result)
+        return result
     except Exception as e:
         error_message = f"获取冷知识失败，错误信息：{str(e)}"
         logger.error(error_message)
-        sender.send_msg(to, error_message)
-
+        return error_message
 
 def _parse_trivia_response(response: requests.Response) -> List:
     soup = BeautifulSoup(response.text, "html.parser")

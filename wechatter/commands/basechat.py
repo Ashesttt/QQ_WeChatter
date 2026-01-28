@@ -21,10 +21,11 @@ from wechatter.utils.download_file import download_file
 from wechatter.utils.time import get_current_date, get_current_week, get_current_time
 
 DEFAULT_TOPIC = "（对话进行中*）"
-DEFAULT_CONVERSATION = [
-    {
-        "role": "system",
-        "content": f"""
+def get_default_conversation():
+    default_conversation = [
+        {
+            "role": "system",
+            "content": f"""
         你是一个叫 WeChatter 的虚拟助手。今天是{get_current_date()}，星期{get_current_week()}，现在是{get_current_time()}。
         请严格遵守以下要求：
         1. 所有回复必须使用纯文本
@@ -32,8 +33,10 @@ DEFAULT_CONVERSATION = [
         3. 禁止使用列表符号（如- *等）
         4. 用自然段落的文字回答
         """
-    }
-]
+        }
+    ]
+    return default_conversation
+
 
 
 class BaseChat:
@@ -405,11 +408,12 @@ class BaseChat:
         logger.debug(f"这是newconv_system:{newconv_system}")
         logger.debug(f"这是newconv:{newconv}")
         try:
+            default_conversation = get_default_conversation()
             # 使用 OpenAI 客户端发送请求
             if newconv_system:
-                _messages = DEFAULT_CONVERSATION + chat_info.get_conversation() + newconv_system + newconv
+                _messages = default_conversation + chat_info.get_conversation() + newconv_system + newconv
             else:
-                _messages = DEFAULT_CONVERSATION + chat_info.get_conversation() + newconv
+                _messages = default_conversation + chat_info.get_conversation() + newconv
             
             start_time = time.time()
             response = self.client.chat.completions.create(

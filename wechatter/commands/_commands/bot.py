@@ -29,7 +29,8 @@ async def bot_command_handler(to: SendTo, message: str = "", message_obj=None):
 
     sender.send_msg(to, status_msg)
 
-def get_status_msg():
+@bot_command_handler.mainfunc
+def get_status_msg() -> str:
     """
     获取机器人状态消息
     """
