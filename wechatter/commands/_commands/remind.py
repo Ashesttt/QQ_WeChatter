@@ -1,7 +1,7 @@
 import os
 import re
 from datetime import datetime
-from typing import Union, List
+from typing import Union, List, Coroutine, Any
 
 from mcp.server.fastmcp.server import logger
 
@@ -9,6 +9,7 @@ from wechatter.commands.handlers import command
 from wechatter.models.wechat import SendTo
 from wechatter.sender import sender
 from wechatter.utils import get_abs_path, load_json, save_json
+from wechatter.commands.mcp import mcp_server
 
 # 提醒数据存储路径
 REMIND_DATA_PATH = get_abs_path("data/reminds")
@@ -159,3 +160,39 @@ def view_reminds(person_id: str, person_name: str) -> str:
         formatted_reminds += f"{i}. [{trigger_time}] {remind['content']}\n"
 
     return formatted_reminds
+
+@mcp_server.tool(
+    name="set_or_view_remind",
+    description="设置提醒或查看用户的所有提醒事项。设置格式：[内容] [时间]；仅输入空值可查看所有提醒。时间格式支持绝对时间(YYYYMMDDHHMM)和相对时间(今天/明天HHMM)。",
+)
+async def set_or_view_remind(to: SendTo, message: str = "") -> Coroutine[Any, Any, str] | str:
+    """
+    设置提醒或查看用户的所有提醒事项（大模型调用专用）
+    :param to: 微信发送对象（框架自动透传，无需手动传参）
+    :param message: 提醒指令内容，空值查看所有提醒；非空时格式为"[内容] [时间]"
+    :return: 提醒操作结果的格式化字符串
+    """
+    try:
+        if not message:
+            # 查看所有提醒：直接用 to 对象的 p_id/p_name
+            result = view_reminds(to.p_id, to.p_name)
+        else:
+            # 解析并设置提醒
+            parts = message.split(maxsplit=1)
+            if len(parts) < 2:
+                result = "格式错误。正确格式: [内容] [时间]\n时间格式支持：\n1. 绝对时间(YYYYMMDDHHMM) 如202505182159\n2. 相对时间(今天/明天HHMM) 如今天2159"
+            else:
+                content, time_str = parts
+                trigger_time = parse_time(time_str)
+                save_remind(to, content, trigger_time)  # 直接用透传的 to 对象
+                result = f"✅ 提醒设置成功！\n内容: {content}\n时间: {trigger_time.strftime('%Y-%m-%d %H:%M')}"
+
+        return result
+    except ValueError as e:
+        error_message = f"❌ 操作提醒失败: {str(e)}"
+        logger.error(f"{to.p_id} 操作提醒失败: {str(e)}")
+        return error_message
+    except Exception as e:
+        error_message = f"❌ 操作提醒异常: {str(e)}"
+        logger.error(f"{to.p_id} 操作提醒异常: {str(e)}")
+        return error_message

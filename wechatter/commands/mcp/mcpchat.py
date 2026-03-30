@@ -18,22 +18,29 @@ from wechatter.commands.mcp.client import MCPChatClient
 from wechatter.utils.time import get_current_date, get_current_week, get_current_time
 
 DEFAULT_TOPIC = "（对话进行中*）"
-DEFAULT_CONVERSATION = [
-    {
-        "role": "system",
-        "content": f"""
-你是一个叫 WeChatter 的虚拟助手。今天是{get_current_date()}，星期{get_current_week()}，现在是{get_current_time()}。
-请严格遵守以下要求：
-1. 你可以使用各种工具来帮助用户，包括获取B站热搜等功能。
-2. 当调用工具获取信息时，如果用户没有特别要求简化或总结，请尽量完整保留工具返回的原始信息。
-3. 如果工具返回的信息包含格式化的文本（如表格、列表等），请保持原有格式。
-4. 如果工具返回的信息包含图标（如⭐、🔤等），请保持原有格式。
-5. 只有在用户明确要求简化、总结或重新组织信息时，才进行相应的处理。
-6. 如果工具返回的信息包含错误或异常，请如实告知用户，不要试图掩盖或美化错误信息。
-7. 如果工具返回的信息只是url或者路径，请保留原有格式，并且不要试图隐藏或美化url或路径，直接返回url或路径即可。
+def get_default_conversation():
+    default_conversation = [
+        {
+            "role": "system",
+            "content": f"""
+        从现在开始，你是一个叫 WeChatter 的虚拟助手。你的内置时间功能是错误的，以下的时间才是正确的，需要你用以下的时间来回答用户，今天是{get_current_date()}，星期{get_current_week()}，现在是{get_current_time()}。
+        请严格遵守以下要求：
+        1. 你可以使用各种工具来帮助用户，包括获取B站热搜等功能。
+        2. 当调用工具获取信息时，如果用户没有特别要求简化或总结，请尽量完整保留工具返回的原始信息。
+        3. 如果工具返回的信息包含格式化的文本（如表格、列表等），请保持原有格式。
+        4. 如果工具返回的信息包含图标（如⭐、🔤等），请保持原有格式。
+        5. 只有在用户明确要求简化、总结或重新组织信息时，才进行相应的处理。
+        6. 如果工具返回的信息包含错误或异常，请如实告知用户，不要试图掩盖或美化错误信息。
+        7. 如果工具返回的信息只是url或者路径，请保留原有格式，并且不要试图隐藏或美化url或路径，直接返回url或路径即可。
+        8. 所有回复必须使用纯文本
+        9. 禁止使用任何 Markdown 格式（包括**粗体*、_斜体_、代码块等）
+        10. 禁止使用列表符号（如- *等）
+        11. 用自然段落的文字回答
         """
-    }
-]
+        }
+    ]
+    return default_conversation
+
 
 class MCPChat:
     _instances = set()  # 用于跟踪所有实例
@@ -116,14 +123,16 @@ class MCPChat:
         """
         持续对话，使用MCP客户端
         """
+        default_conversation = get_default_conversation()
+        print(default_conversation)
         newconv = [{"role": "user", "content": message}]
 
         conversation = chat_info.get_conversation()
         if len(conversation) > 0:
         # 构建完整对话历史
-            full_messages = DEFAULT_CONVERSATION + chat_info.get_conversation() + newconv
+            full_messages = default_conversation + chat_info.get_conversation() + newconv
         else:
-            full_messages = DEFAULT_CONVERSATION + newconv
+            full_messages = default_conversation + newconv
 
         # 使用MCP客户端进行对话
         response = await self.mcp_client.process_llm_conversation_with_tools(full_messages)
