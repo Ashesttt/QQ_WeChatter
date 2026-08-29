@@ -10,21 +10,29 @@ from wechatter.config import config
 from wechatter.utils import post_request_json
 
 
-def mass_send_webhook_msg(webhook_name_list: List[str], message: str) -> None:
+def mass_send_webhook_msg(
+    webhook_name_list: List[str], message: str, card_style: str = "", title: str = ""
+) -> None:
     """
     批量发送消息到 webhook
     :param webhook_name_list: webhook 名称列表
     :param message: 消息内容
+    :param card_style: 卡片风格（cute=可爱 / tech=科技感，空字符串=纯文本）
+    :param title: 卡片标题（仅卡片消息时使用）
     """
     for webhook_name in webhook_name_list:
-        send_webhook_msg(webhook_name, message)
+        send_webhook_msg(webhook_name, message, card_style, title)
 
 
-def send_webhook_msg(webhook_name: str, message: str) -> None:
+def send_webhook_msg(
+    webhook_name: str, message: str, card_style: str = "", title: str = ""
+) -> None:
     """
     发送消息到指定的 webhook
     :param webhook_name: webhook 名称（对应配置中的 webhook_list）
     :param message: 消息内容
+    :param card_style: 卡片风格（cute=可爱 / tech=科技感，空字符串=纯文本）
+    :param title: 卡片标题（仅卡片消息时使用）
     """
     webhook_dict: Dict = config.get("webhook_list", {}) or {}
     webhook_info = webhook_dict.get(webhook_name)
@@ -40,7 +48,9 @@ def send_webhook_msg(webhook_name: str, message: str) -> None:
 
     try:
         if webhook_type == "feishu":
-            payload = _generate_feishu_payload(message, webhook_info.get("secret", ""))
+            payload = _generate_feishu_payload(
+                message, webhook_info.get("secret", ""), card_style, title
+            )
         else:
             logger.error(f"不支持的 webhook 类型，第一期仅支持 feishu: {webhook_type}")
             return
@@ -62,24 +72,106 @@ def send_webhook_msg(webhook_name: str, message: str) -> None:
         logger.error(f"webhook 消息发送失败: {webhook_name}，错误信息：{str(e)}")
 
 
-def _generate_feishu_payload(message: str, secret: str = "") -> Dict:
+def _generate_feishu_payload(
+    message: str, secret: str = "", card_style: str = "", title: str = ""
+) -> Dict:
     """
     构造飞书自定义机器人消息 payload
     :param message: 消息内容
     :param secret: 签名密钥（可选）
+    :param card_style: 卡片风格（cute=可爱 / tech=科技感，空字符串=纯文本）
+    :param title: 卡片标题（仅卡片消息时使用）
     :return: payload
     """
-    payload = {
-        "msg_type": "text",
-        "content": {
-            "text": message,
-        },
-    }
+    payload = None
+    if card_style:
+        try:
+            payload = _generate_feishu_card_payload(message, card_style, title)
+        except Exception as e:
+            # 卡片构造失败时回退为纯文本，保证消息不丢
+            logger.warning(f"构造飞书卡片消息失败，回退为纯文本: {str(e)}")
+    if payload is None:
+        payload = {
+            "msg_type": "text",
+            "content": {
+                "text": message,
+            },
+        }
     if secret:
         timestamp = str(int(time.time()))
         payload["timestamp"] = timestamp
         payload["sign"] = _generate_feishu_sign(timestamp, secret)
     return payload
+
+
+# 卡片风格注册表：header 颜色模板、标题装饰、脚注文案、脚注时间格式
+CARD_STYLES = {
+    "cute": {
+        "template": "wathet",
+        "header_fmt": "🌸 {title} 🌸",
+        "footer_fmt": "🎀 小机器人准时送达 · {time}",
+        "time_fmt": "%H:%M",
+    },
+    "tech": {
+        "template": "indigo",
+        "header_fmt": "▍{title}",
+        "footer_fmt": "⌁ WeChatter · {time}",
+        "time_fmt": "%Y-%m-%d %H:%M",
+    },
+}
+
+
+def _generate_feishu_card_payload(message: str, card_style: str, title: str) -> Dict:
+    """
+    构造飞书卡片消息 payload（msg_type: interactive）
+    :param message: 消息内容（作为 lark_md 正文）
+    :param card_style: 卡片风格（cute=可爱 / tech=科技感）
+    :param title: 卡片标题
+    :return: payload
+    """
+    style = CARD_STYLES.get(card_style)
+    if not style:
+        raise ValueError(
+            f"不支持的卡片风格: {card_style}，可选值: {list(CARD_STYLES.keys())}"
+        )
+    header_title = style["header_fmt"].format(title=title or "定时推送")
+    footer = style["footer_fmt"].format(time=time.strftime(style["time_fmt"]))
+    return {
+        "msg_type": "interactive",
+        "card": {
+            "config": {
+                "wide_screen_mode": True,
+            },
+            "header": {
+                "template": style["template"],
+                "title": {
+                    "tag": "plain_text",
+                    "content": header_title,
+                },
+            },
+            "elements": [
+                {
+                    "tag": "div",
+                    "text": {
+                        "tag": "lark_md",
+                        "content": message,
+                    },
+                },
+                {
+                    "tag": "hr",
+                },
+                {
+                    "tag": "note",
+                    "elements": [
+                        {
+                            "tag": "plain_text",
+                            "content": footer,
+                        },
+                    ],
+                },
+            ],
+        },
+    }
 
 
 def _generate_feishu_sign(timestamp: str, secret: str) -> str:

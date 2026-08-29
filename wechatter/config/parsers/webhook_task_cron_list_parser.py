@@ -17,6 +17,9 @@ UNSUPPORTED_COMMANDS = [
 # 发送文件的命令，文件路径不适合直接推送到 webhook
 SEND_FILE_COMMANDS = ["qrcode"]
 
+# 支持的飞书卡片风格（与 webhook_sender.CARD_STYLES 保持一致）
+CARD_STYLES = ["cute", "tech"]
+
 
 def parse_webhook_task_cron_list(
     webhook_task_cron_list: List, webhook_list: Dict
@@ -64,6 +67,12 @@ def parse_webhook_task_cron_list(
                 error_msg = f"[{desc}] 任务的 webhook 未在 webhook_list 中定义: {webhook_name}"
                 logger.error(error_msg)
                 raise ValueError(error_msg)
+        # 卡片风格（空字符串=纯文本）
+        card_style = task_cron.get("card_style", "")
+        if card_style and card_style not in CARD_STYLES:
+            error_msg = f"[{desc}] 任务的 card_style 参数可选择为 {' / '.join(CARD_STYLES)}: {card_style}"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
 
         funcs = []
         commands = task_cron["commands"]
@@ -84,7 +93,17 @@ def parse_webhook_task_cron_list(
                 logger.error(f"[{desc}] 任务的命令不存在: {cmd}")
                 raise ValueError(f"[{desc}] 任务的命令不存在: {cmd}")
 
-            def func(_cmd: str, _to_webhook_list: List, _desc: str, *_args):
+            # 自动生成卡片标题：取命令 desc 去掉"获取"前缀和句号，拼接参数
+            title = _generate_card_title(cmd, args)
+
+            def func(
+                _cmd: str,
+                _to_webhook_list: List,
+                _desc: str,
+                _card_style: str,
+                _title: str,
+                *_args,
+            ):
                 # 如果命令支持引用回复，mainfunc 返回 Tuple[str, str]，取第一个元素
                 if "mainfunc" in COMMANDS[_cmd]:
                     try:
@@ -98,10 +117,14 @@ def parse_webhook_task_cron_list(
                 else:
                     message = f"Command:{_cmd} function not found."
                 # 发送消息到 webhook
-                mass_send_webhook_msg(_to_webhook_list, message)
+                mass_send_webhook_msg(
+                    _to_webhook_list, message, card_style=_card_style, title=_title
+                )
                 logger.info(f"[{_desc}] 任务的命令执行成功: {_cmd}")
 
-            funcs.append((func, (cmd, to_webhook_list, desc, *args)))
+            funcs.append(
+                (func, (cmd, to_webhook_list, desc, card_style, title, *args))
+            )
         cron_task = CronTask(
             desc=desc,
             enabled=enabled,
@@ -111,6 +134,22 @@ def parse_webhook_task_cron_list(
         cron_tasks.append(cron_task)
 
     return cron_tasks
+
+
+def _generate_card_title(cmd: str, args: tuple) -> str:
+    """
+    自动生成卡片标题：取命令 desc 去掉"获取"前缀和句号，拼接参数
+    :param cmd: 命令名
+    :param args: 命令参数
+    :return: 卡片标题，如 "天气预报 · 广州"
+    """
+    info = COMMANDS.get(cmd, {})
+    desc = (info.get("desc") or cmd).strip().rstrip("。")
+    if desc.startswith("获取"):
+        desc = desc[2:]
+    if args:
+        desc = f"{desc} · {' '.join(str(a) for a in args)}"
+    return desc
 
 
 def _safety_check_second(second: str) -> bool:

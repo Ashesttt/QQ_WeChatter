@@ -137,6 +137,7 @@ webhook_task_cron_list:
       second: "0"
       timezone: "Asia/Shanghai"
     to_webhook_list: [ "feishu-group1" ]
+    card_style: "cute"  # 飞书卡片风格：cute=可爱 / tech=科技感，不填或留空=纯文本
     commands:
       - cmd: "weather"
         args: [ "广州" ]

@@ -118,6 +118,16 @@ def validate_config(config):
                         logger.critical(error_msg)
                         raise ValueError(error_msg)
 
+            # card_style 字段验证（空字符串=纯文本）
+            card_style = task_cron.get("card_style", "")
+            if card_style and card_style not in ["cute", "tech"]:
+                error_msg = (
+                    f"配置参数错误：webhook_task_cron_list[{i}].card_style "
+                    f"参数可选择为 cute / tech: {card_style}"
+                )
+                logger.critical(error_msg)
+                raise ValueError(error_msg)
+
         # webhook_list 字段验证
         for name, webhook in (config.get("webhook_list", {}) or {}).items():
             webhook_ess_fields = ["type", "url"]
