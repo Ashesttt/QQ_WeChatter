@@ -4,7 +4,7 @@ from loguru import logger
 import wechatter.app.routers as routers
 from wechatter.art_text import print_wechatter_art_text
 from wechatter.config import config
-from wechatter.config.parsers import parse_task_cron_list
+from wechatter.config.parsers import parse_task_cron_list, parse_webhook_task_cron_list
 from wechatter.scheduler import Scheduler
 
 app = FastAPI()
@@ -22,6 +22,13 @@ scheduler = Scheduler()
 if config["all_task_cron_enabled"]:
     scheduler.cron_task_list = parse_task_cron_list(config["task_cron_list"])
     print(parse_task_cron_list(config["task_cron_list"]))
+
+# Webhook 定时推送任务
+if config.get("webhook_task_cron_enabled"):
+    scheduler.cron_task_list = (scheduler.cron_task_list or []) + parse_webhook_task_cron_list(
+        config.get("webhook_task_cron_list", []),
+        config.get("webhook_list", {}),
+    )
 
 
 @app.on_event("startup")

@@ -126,6 +126,30 @@ custom_command_key_dict:
   weather: [ "w", "温度" ]
 
 
+# Webhook 定时推送：推送到飞书等软件
+webhook_task_cron_enabled: False
+webhook_task_cron_list:
+  - task: "每天早上8点推送天气预报和冷知识到飞书群"
+    enabled: True
+    cron:
+      hour: "8"
+      minute: "0"
+      second: "0"
+      timezone: "Asia/Shanghai"
+    to_webhook_list: [ "feishu-group1" ]
+    commands:
+      - cmd: "weather"
+        args: [ "广州" ]
+      - cmd: "trivia"
+
+# Webhook 目标定义
+webhook_list:
+  feishu-group1:
+    type: "feishu"  # 第一期仅支持 feishu，预留 dingtalk/wecom/generic
+    url: "https://open.feishu.cn/open-apis/bot/v2/hook/your_webhook_token"
+    secret: ""  # 飞书自定义机器人签名密钥（可选，未开启签名校验则留空）
+
+
 # Discord Message Forwarding：Discord 消息转发
 discord_message_forwarding_enabled: False
 discord_message_forwarding_rule_list:

@@ -89,4 +89,42 @@ def validate_config(config):
                 logger.critical(error_msg)
                 raise ValueError(error_msg)
 
+    # Webhook 定时推送配置（仅开启时校验，向后兼容旧配置文件）
+    if config.get("webhook_task_cron_enabled"):
+        ess_fields = ["task", "cron", "to_webhook_list", "commands"]
+        for i, task_cron in enumerate(config.get("webhook_task_cron_list", [])):
+            for field in ess_fields:
+                if field not in task_cron:
+                    error_msg = f"配置参数错误：webhook_task_cron_list[{i}] 缺少必要字段 {field}"
+                    logger.critical(error_msg)
+                    raise ValueError(error_msg)
+
+            # cron 字段验证
+            cron_ess_fields = ["hour", "minute", "second"]
+            for field in cron_ess_fields:
+                if field not in task_cron["cron"]:
+                    error_msg = (
+                        f"配置参数错误：webhook_task_cron_list[{i}].cron 缺少必要字段 {field}"
+                    )
+                    logger.critical(error_msg)
+                    raise ValueError(error_msg)
+
+            # commands 字段验证
+            for i2, command in enumerate(task_cron["commands"]):
+                commands_ess_fields = ["cmd"]
+                for field in commands_ess_fields:
+                    if field not in command:
+                        error_msg = f"配置参数错误：webhook_task_cron_list[{i}].commands[{i2}] 缺少必要字段 {field}"
+                        logger.critical(error_msg)
+                        raise ValueError(error_msg)
+
+        # webhook_list 字段验证
+        for name, webhook in (config.get("webhook_list", {}) or {}).items():
+            webhook_ess_fields = ["type", "url"]
+            for field in webhook_ess_fields:
+                if field not in webhook:
+                    error_msg = f"配置参数错误：webhook_list.{name} 缺少必要字段 {field}"
+                    logger.critical(error_msg)
+                    raise ValueError(error_msg)
+
     logger.info("配置文件验证通过！")
