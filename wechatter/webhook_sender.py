@@ -109,7 +109,7 @@ CARD_STYLES = {
     "cute": {
         "template": "wathet",
         "header_fmt": "🌸 {title} 🌸",
-        "footer_fmt": "🎀 小机器人准时送达 · {time}",
+        "footer_fmt": "🎀 薯仔给哥哥姐姐们准时送达 · {time}",
         "time_fmt": "%H:%M",
     },
     "tech": {
